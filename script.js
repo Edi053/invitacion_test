@@ -24,10 +24,23 @@ document.addEventListener('DOMContentLoaded', () => {
   const musicToggleBtn = document.getElementById('musicToggleBtn');
   const petalsContainer = document.getElementById('petals-container');
 
+  const giftSection = document.getElementById('giftSection');
+  const giftDivider = document.getElementById('giftDivider');
+
   // ==========================================================
   // 1. DECODIFICACIÓN SEGURA DE PARÁMETROS DE LA INVITACIÓN
   // ==========================================================
-  function computeHash(guest, passes) {
+  function computeHash(guest, passes, gift = true) {
+    const str = `${guest}|${passes}|${gift ? '1' : '0'}|${SECURITY_SALT}`;
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      hash = ((hash << 5) - hash) + str.charCodeAt(i);
+      hash |= 0;
+    }
+    return Math.abs(hash).toString(16);
+  }
+
+  function computeHashLegacy(guest, passes) {
     const str = `${guest}|${passes}|${SECURITY_SALT}`;
     let hash = 0;
     for (let i = 0; i < str.length; i++) {
@@ -47,13 +60,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const jsonStr = decodeURIComponent(escape(atob(token.replace(/_/g, '/').replace(/-/g, '+'))));
         const data = JSON.parse(jsonStr);
         if (data && data.guest) {
-          // Verificar hash de integridad
-          const validHash = computeHash(data.guest, data.passes || 1);
-          if (data.hash === validHash || !data.hash) {
+          const hasGift = data.gift !== false;
+          // Verificar hash de integridad con soporte hacia atrás
+          const validHashWithGift = computeHash(data.guest, data.passes || 1, hasGift);
+          const validHashLegacy = computeHashLegacy(data.guest, data.passes || 1);
+          if (data.hash === validHashWithGift || data.hash === validHashLegacy || !data.hash) {
             return {
               guest: data.guest,
               passes: parseInt(data.passes) || 1,
-              phone: data.phone || COUPLE_DEFAULT_PHONE
+              phone: data.phone || COUPLE_DEFAULT_PHONE,
+              gift: hasGift
             };
           }
         }
@@ -66,12 +82,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const directGuest = urlParams.get('para') || urlParams.get('invitado');
     const directPasses = urlParams.get('pases') || urlParams.get('cupos');
     const directPhone = urlParams.get('tel');
+    const directGiftParam = urlParams.get('regalo') ?? urlParams.get('mc') ?? urlParams.get('sobre');
+    const directGift = directGiftParam !== null ? (directGiftParam !== '0' && directGiftParam !== 'false') : true;
 
     if (directGuest) {
       return {
         guest: directGuest,
         passes: parseInt(directPasses) || 1,
-        phone: directPhone || COUPLE_DEFAULT_PHONE
+        phone: directPhone || COUPLE_DEFAULT_PHONE,
+        gift: directGift
       };
     }
 
@@ -79,11 +98,21 @@ document.addEventListener('DOMContentLoaded', () => {
     return {
       guest: 'Estimada Familia y Amigos',
       passes: 2,
-      phone: COUPLE_DEFAULT_PHONE
+      phone: COUPLE_DEFAULT_PHONE,
+      gift: true
     };
   }
 
   const guestInfo = parseGuestParameters();
+
+  // Control de visualización de Muestra de Cariño (Lluvia de Sobres)
+  if (guestInfo.gift === false) {
+    if (giftSection) giftSection.style.display = 'none';
+    if (giftDivider) giftDivider.style.display = 'none';
+  } else {
+    if (giftSection) giftSection.style.display = 'block';
+    if (giftDivider) giftDivider.style.display = 'block';
+  }
 
   // Renderizar datos en el sobre y en la tarjeta
   if (tagFamilyName) tagFamilyName.textContent = guestInfo.guest;

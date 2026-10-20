@@ -131,12 +131,20 @@
           </div>
         </div>
 
+        <div class="format-toggle-box" style="margin-top: 0; margin-bottom: 12px; background: #fffdf8; border-color: rgba(191, 161, 95, 0.45);">
+          <label class="toggle-option" style="font-weight: 600; color: #5a421a;">
+            <input type="checkbox" id="optIncludeGift" checked>
+            <span>✉️ Incluir Muestra de Cariño (Lluvia de Sobres)</span>
+          </label>
+          <p class="toggle-tip">Desmarca esta opción si para esta familia o persona invitada NO deseas mostrar la sección de lluvia de sobres.</p>
+        </div>
+
         <div class="format-toggle-box">
           <label class="toggle-option">
             <input type="checkbox" id="optSecureLink" checked>
             <strong>Generar Enlace Seguro con Token Antimanipulación (Recomendado)</strong>
           </label>
-          <p class="toggle-tip">Protege los pases y el nombre para que el invitado no pueda modificarlos en la barra del navegador.</p>
+          <p class="toggle-tip">Protege los pases, el nombre y la muestra de cariño para que el invitado no pueda modificarlos en la barra del navegador.</p>
         </div>
 
         <!-- Caja de Salida -->
@@ -192,6 +200,10 @@
           </div>
         </div>
 
+        <div id="miniGiftStatus" class="mini-gift-status gift-active">
+          <span>✉️ Lluvia de Sobres: <strong>Incluida</strong></span>
+        </div>
+
         <a id="btnPreviewExternal" href="index.html" target="_blank" class="preview-open-btn">
           🔗 Abrir Invitación Completa en Pestaña Nueva
         </a>
@@ -225,6 +237,7 @@
               <th style="width: 50px;">#</th>
               <th>Invitado / Familia</th>
               <th>Pases</th>
+              <th>Muestra de Cariño</th>
               <th>Teléfono</th>
               <th>Estado</th>
               <th style="width: 170px;">Acciones</th>

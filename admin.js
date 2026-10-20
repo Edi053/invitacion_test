@@ -25,6 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const inputPasses = document.getElementById('inputPasses');
   const inputCouplePhone = document.getElementById('inputCouplePhone');
   const inputGuestPhone = document.getElementById('inputGuestPhone');
+  const optIncludeGift = document.getElementById('optIncludeGift');
   const optSecureLink = document.getElementById('optSecureLink');
   const generatedUrlInput = document.getElementById('generatedUrlInput');
   const btnCopyUrl = document.getElementById('btnCopyUrl');
@@ -36,6 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Elementos de Previa
   const miniTagName = document.getElementById('miniTagName');
   const miniTagPasses = document.getElementById('miniTagPasses');
+  const miniGiftStatus = document.getElementById('miniGiftStatus');
   const btnPreviewExternal = document.getElementById('btnPreviewExternal');
 
   // Elementos de Tabla y Métricas
@@ -139,8 +141,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // ==========================================================
   // 3. GENERADOR DE TOKENS SEGUROS Y URLS
   // ==========================================================
-  function computeHash(guest, passes) {
-    const str = `${guest}|${passes}|${SECURITY_SALT}`;
+  function computeHash(guest, passes, gift = true) {
+    const str = `${guest}|${passes}|${gift ? '1' : '0'}|${SECURITY_SALT}`;
     let hash = 0;
     for (let i = 0; i < str.length; i++) {
       hash = ((hash << 5) - hash) + str.charCodeAt(i);
@@ -149,12 +151,13 @@ document.addEventListener('DOMContentLoaded', () => {
     return Math.abs(hash).toString(16);
   }
 
-  function generateSecureToken(guest, passes, phone) {
+  function generateSecureToken(guest, passes, phone, gift = true) {
     const payload = {
       guest: guest.trim(),
       passes: parseInt(passes) || 1,
       phone: phone.replace(/[^0-9]/g, ''),
-      hash: computeHash(guest.trim(), parseInt(passes) || 1),
+      gift: gift,
+      hash: computeHash(guest.trim(), parseInt(passes) || 1, gift),
       t: Date.now()
     };
     const jsonStr = unescape(encodeURIComponent(JSON.stringify(payload)));
@@ -174,16 +177,19 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${url.protocol}//${url.host}${path}`;
   }
 
-  function buildInvitationUrl(guest, passes, phone, useSecure) {
+  function buildInvitationUrl(guest, passes, phone, useSecure, gift = true) {
     const baseUrl = getBaseInvitationUrl();
     if (useSecure) {
-      const token = generateSecureToken(guest, passes, phone);
+      const token = generateSecureToken(guest, passes, phone, gift);
       return `${baseUrl}?inv=${token}`;
     } else {
       const params = new URLSearchParams();
       params.set('para', guest);
       params.set('pases', passes);
       params.set('tel', phone);
+      if (!gift) {
+        params.set('regalo', '0');
+      }
       return `${baseUrl}?${params.toString()}`;
     }
   }
@@ -211,14 +217,26 @@ document.addEventListener('DOMContentLoaded', () => {
     const couplePhone = inputCouplePhone.value.trim() || '50588888888';
     const guestPhone = inputGuestPhone.value.trim();
     const useSecure = optSecureLink.checked;
+    const includeGift = optIncludeGift ? optIncludeGift.checked : true;
 
     // Enlace generado
-    const generatedUrl = buildInvitationUrl(guest, passes, couplePhone, useSecure);
+    const generatedUrl = buildInvitationUrl(guest, passes, couplePhone, useSecure, includeGift);
     generatedUrlInput.value = generatedUrl;
 
     // Previa en vivo
     miniTagName.textContent = guest;
     miniTagPasses.textContent = passes === 1 ? '1 pase' : `${passes} pases`;
+
+    if (miniGiftStatus) {
+      if (includeGift) {
+        miniGiftStatus.className = 'mini-gift-status gift-active';
+        miniGiftStatus.innerHTML = '<span>✉️ Lluvia de Sobres: <strong>Incluida</strong></span>';
+      } else {
+        miniGiftStatus.className = 'mini-gift-status gift-inactive';
+        miniGiftStatus.innerHTML = '<span>🚫 Lluvia de Sobres: <strong>Omitida</strong></span>';
+      }
+    }
+
     btnPreviewExternal.href = generatedUrl;
 
     // Configurar botón directo de WhatsApp
@@ -238,6 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
   inputPasses.addEventListener('input', updateGeneratedOutputs);
   inputGuestPhone.addEventListener('input', updateGeneratedOutputs);
   optSecureLink.addEventListener('change', updateGeneratedOutputs);
+  if (optIncludeGift) optIncludeGift.addEventListener('change', updateGeneratedOutputs);
 
   // Selector rápido de pases
   passesSelector.querySelectorAll('.pass-pill-btn').forEach(btn => {
@@ -285,7 +304,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const passes = parseInt(inputPasses.value) || 2;
     const guestPhone = inputGuestPhone.value.trim();
     const couplePhone = inputCouplePhone.value.trim() || '50588888888';
-    const url = buildInvitationUrl(guestName, passes, couplePhone, optSecureLink.checked);
+    const includeGift = optIncludeGift ? optIncludeGift.checked : true;
+    const url = buildInvitationUrl(guestName, passes, couplePhone, optSecureLink.checked, includeGift);
 
     const guests = getStoredGuests();
     const newGuest = {
@@ -293,6 +313,7 @@ document.addEventListener('DOMContentLoaded', () => {
       name: guestName,
       passes: passes,
       phone: guestPhone,
+      gift: includeGift,
       status: 'pendiente', // pendiente, enviada, confirmada
       url: url,
       createdAt: new Date().toISOString()
@@ -320,7 +341,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const filtered = guests.filter(g => g.name.toLowerCase().includes(query) || (g.phone && g.phone.includes(query)));
 
     if (filtered.length === 0) {
-      guestsTableBody.innerHTML = `<tr><td colspan="6" class="empty-table-msg">No hay invitados registrados todavía. ¡Crea el primero arriba!</td></tr>`;
+      guestsTableBody.innerHTML = `<tr><td colspan="7" class="empty-table-msg">No hay invitados registrados todavía. ¡Crea el primero arriba!</td></tr>`;
       return;
     }
 
@@ -335,6 +356,10 @@ document.addEventListener('DOMContentLoaded', () => {
         statusText = 'Confirmada 🥂';
       }
 
+      const hasGift = g.gift !== false;
+      const giftBadgeClass = hasGift ? 'gift-active' : 'gift-inactive';
+      const giftBadgeText = hasGift ? '✉️ Incluida' : '🚫 Omitida';
+
       const waMsg = buildWhatsAppMessage(g.name, g.passes, g.url);
       const cleanPhone = (g.phone || '').replace(/[^0-9]/g, '');
       const waLink = cleanPhone.length >= 8
@@ -346,6 +371,11 @@ document.addEventListener('DOMContentLoaded', () => {
           <td><strong>#${idx + 1}</strong></td>
           <td><strong>${escapeHtml(g.name)}</strong></td>
           <td><span class="mini-tag-passes">${g.passes} ${g.passes === 1 ? 'pase' : 'pases'}</span></td>
+          <td>
+            <span class="badge-gift ${giftBadgeClass}" data-id="${g.id}" title="Haz clic para alternar lluvia de sobres">
+              ${giftBadgeText}
+            </span>
+          </td>
           <td>${g.phone ? escapeHtml(g.phone) : '<span style="color:#aaa;">—</span>'}</td>
           <td>
             <span class="status-badge ${statusClass}" data-id="${g.id}" title="Haz clic para cambiar estado">
@@ -376,6 +406,22 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function attachTableEvents() {
+    // Alternar Muestra de Cariño al hacer clic en su badge
+    guestsTableBody.querySelectorAll('.badge-gift').forEach(badge => {
+      badge.addEventListener('click', () => {
+        const id = badge.dataset.id;
+        const guests = getStoredGuests();
+        const g = guests.find(item => item.id === id);
+        if (g) {
+          const newGift = !(g.gift !== false);
+          g.gift = newGift;
+          const couplePhone = inputCouplePhone.value.trim() || '50588888888';
+          g.url = buildInvitationUrl(g.name, g.passes, couplePhone, optSecureLink.checked, newGift);
+          saveStoredGuests(guests);
+        }
+      });
+    });
+
     // Cambiar estado al hacer clic en el badge
     guestsTableBody.querySelectorAll('.status-badge').forEach(badge => {
       badge.addEventListener('click', () => {
@@ -455,13 +501,14 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       let csv = '\uFEFF'; // BOM para que Excel soporte tildes y caracteres en español
-      csv += 'Numero,Nombre_Invitado,Pases,Telefono,Estado,Enlace_Invitacion\n';
+      csv += 'Numero,Nombre_Invitado,Pases,Muestra_De_Carino,Telefono,Estado,Enlace_Invitacion\n';
 
       guests.forEach((g, idx) => {
         const row = [
           idx + 1,
           `"${(g.name || '').replace(/"/g, '""')}"`,
           g.passes,
+          g.gift !== false ? '"Si"' : '"No"',
           `"${g.phone || ''}"`,
           g.status,
           `"${g.url || ''}"`
